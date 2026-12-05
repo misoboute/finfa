@@ -32,6 +32,7 @@ Runs **alongside** Reality (which stays on :443 for anyone not IP-blocked). Need
 6. **Networks → Tunnels → Create a tunnel → Cloudflared →** name it → Save.
 7. **Copy the token** (the long `eyJ…` string) — don't run the shown command, FINFA runs the connector.
 8. **Add a public hostname:** Subdomain blank · Domain = yours · Service **HTTP** `marzban:8080`.
+9. *Optional XHTTP twin (recommended — Xray is deprecating WS):* add a **second** public hostname **above** that one: same domain, **Path** `^<your XHTTP path>` (printed by `enable-cdn.sh`; it's the `VLESS-XHTTP` path in `xray/xray_config.json`), Service **HTTP** `marzban:8081`. Order matters: the path-less rule matches everything, so it must come last.
 
 ## 3. Flip it on
 ```bash

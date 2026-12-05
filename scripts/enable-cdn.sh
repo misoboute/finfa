@@ -22,6 +22,13 @@ First, in the Cloudflare dashboard (see docs/cdn-cloudflare.md for click-by-clic
         Service -> Type: HTTP   URL: marzban:8080
   4) Copy the tunnel token (the long "eyJ..." string).
 EOF
+XPATH="$(python3 -c 'import json; print(next(i["streamSettings"]["xhttpSettings"]["path"] for i in json.load(open("xray/xray_config.json"))["inbounds"] if i["tag"] == "VLESS-XHTTP"))' 2>/dev/null || true)"
+[[ -n "$XPATH" ]] && cat <<EOT
+  Optional (XHTTP twin, recommended): add a SECOND public hostname, ABOVE the first:
+        Subdomain: (blank)   Domain: <your domain>   Path: ^${XPATH}
+        Service -> Type: HTTP   URL: marzban:8081
+     The first rule has no path, so it must come after this one or it swallows everything.
+EOT
 confirm "Done all four in the dashboard?" n || { note "Do those first, then re-run."; exit 0; }
 
 DOMAIN="$(ask 'Your domain (e.g. example.com)' "$(grep -E '^CF_DOMAIN=' .env | cut -d= -f2-)")"

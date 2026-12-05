@@ -50,6 +50,23 @@
         "enabled": true,
         "destOverride": ["http", "tls", "quic"]
       }
+    },
+    {
+      "_comment": "Optional XHTTP twin of the CDN path (Xray deprecates WS in favour of XHTTP; also allows HTTP/3 to the Cloudflare edge). Same exposure as VLESS-WS: cloudflared reaches it as marzban:8081 via a second tunnel route on its own path.",
+      "tag": "VLESS-XHTTP",
+      "listen": "0.0.0.0",
+      "port": 8081,
+      "protocol": "vless",
+      "settings": { "clients": [], "decryption": "none" },
+      "streamSettings": {
+        "network": "xhttp",
+        "security": "none",
+        "xhttpSettings": { "path": "__CDN_XHTTP_PATH__", "mode": "auto" }
+      },
+      "sniffing": {
+        "enabled": true,
+        "destOverride": ["http", "tls", "quic"]
+      }
     }
   ],
   "outbounds": [
@@ -68,6 +85,17 @@
       {
         "type": "field",
         "ip": ["127.0.0.1/8", "::1/128"],
+        "outboundTag": "block"
+      },
+      {
+        "_comment": "OPSEC: never let Iranian services see this server's IP (an app or site inside Iran logging it is a fast way to get it blocked). Iranian domains/IPs are dropped; clients should route them direct.",
+        "type": "field",
+        "domain": ["regexp:\\.ir$", "geosite:category-ir"],
+        "outboundTag": "block"
+      },
+      {
+        "type": "field",
+        "ip": ["geoip:ir"],
         "outboundTag": "block"
       },
       {

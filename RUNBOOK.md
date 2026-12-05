@@ -85,8 +85,11 @@ create a tunnel with a public hostname (`<domain>` → HTTP `marzban:8080`), the
 `./scripts/enable-cdn.sh` (prompts for domain, token, clean IP(s); wires it; tests
 end-to-end). Our own tooling builds the links (Marzban can't emit ECH):
 `marzban.py adduser NAME --save` (one), `batch a b c --save` (many),
-`link NAME` (reprint), `regen --save` (refresh all after an IP/ECH change — the ECH
-key is pulled from DNS each time). Runs alongside Reality. Full walkthrough:
+`link NAME` (reprint), `regen --save` (refresh all after an IP change). Links never
+carry a fixed ECH key (Cloudflare rotates it within hours): each link names a DoH
+resolver and the client fetches `cloudflare-ech.com`'s key itself. Runs alongside
+Reality. Xray also routes Iranian domains/IPs to `block`, so services inside Iran
+never see the server IP (users should route Iran direct in their client). Full walkthrough:
 `docs/cdn-cloudflare.md`.
 
 ---

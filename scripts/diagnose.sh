@@ -29,7 +29,7 @@ status)
   echo "== Xray core version (in container) =="
   $DKR exec finfa-marzban xray version 2>/dev/null | head -1 || echo "  cannot exec xray"
   echo "== config sanity =="
-  if grep -q '__REALITY_\|__CDN_PATH__' "$CFG"; then echo "  ✗ placeholders still present — run scripts/02-gen-reality-keys.sh"; else echo "  ✓ no placeholders"; fi
+  if grep -q '__REALITY_\|__CDN_PATH__\|__CDN_XHTTP_PATH__' "$CFG"; then echo "  ✗ placeholders still present — run scripts/02-gen-reality-keys.sh"; else echo "  ✓ no placeholders"; fi
   grep -q 'geoip:private' "$CFG" && echo "  ✓ isolation block present" || echo "  ✗ ISOLATION BLOCK MISSING"
   echo "== CDN front =="
   $DKR ps --filter name=finfa-cloudflared --format '{{.Names}}  {{.Status}}' | grep -q . \

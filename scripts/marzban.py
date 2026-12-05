@@ -50,6 +50,8 @@ USER = ENV.get("SUDO_USERNAME", "admin")
 PASS = ENV.get("SUDO_PASSWORD", "")
 DOMAIN = ENV.get("CF_DOMAIN", "")
 CLEAN_IPS = [ip.strip() for ip in ENV.get("CF_CLEAN_IP", "").split(",") if ip.strip()]
+ECH_QUERY_NAME = "cloudflare-ech.com"
+ECH_DOH = ["https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"]
 
 
 def cdn_enabled():
@@ -112,12 +114,15 @@ def user_uuid(tok, name):
 
 def cdn_links(uuid, name):
     """Build XHTTP+TLS+ECH links pinned to each clean IP (no DNS, hidden SNI)."""
-    ech = fetch_ech(DOMAIN)
-    ech_q = "&ech=" + urllib.parse.quote(ech, safe="") if ech else ""
+    # No fixed key in the link: Cloudflare rotates it within hours and pasted
+    # configs died. The client fetches it itself (Cloudflare shares one ECH key
+    # across all zones, so it asks for cloudflare-ech.com, not our domain).
+    # One resolver per link so a single blocked resolver can't kill both.
     path_q = urllib.parse.quote(cdn_path(), safe="")
     transport = cdn_transport()
     links = []
     for i, ip in enumerate(CLEAN_IPS, 1):
+        ech_q = "&ech=" + urllib.parse.quote(ECH_QUERY_NAME + "+" + ECH_DOH[(i - 1) % len(ECH_DOH)], safe="")
         label = urllib.parse.quote(f"{REMARK}-{i} ({name})")
         links.append(f"vless://{uuid}@{ip}:443?security=tls&type={transport}&path={path_q}"
                      f"&host={DOMAIN}&sni={DOMAIN}&fp=chrome&alpn=http%2F1.1{ech_q}#{label}")

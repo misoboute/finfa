@@ -47,6 +47,7 @@ chmod 600 "$SECRET"
 # Random, per-deploy path for the (optional) Cloudflare CDN (XHTTP) inbound,
 # so the path isn't a constant fingerprint across FINFA installs. Harmless if CDN is unused.
 CDNPATH="${CDNPATH:-/$(openssl rand -hex 8)}"
+CDNXPATH="${CDNXPATH:-/$(openssl rand -hex 8)}"   # the XHTTP twin gets its own path (and its own tunnel route)
 
 echo "==> Injecting SNI / privateKey / shortId / cdn-path into $CFG"
 # Replace placeholders (works on a fresh config; re-run regenerates from secrets if needed).
@@ -55,6 +56,7 @@ sed -i \
   -e "s#__REALITY_PRIVATE_KEY__#${PRIV}#g" \
   -e "s#__REALITY_SHORT_ID__#${SID}#g" \
   -e "s#__CDN_PATH__#${CDNPATH}#g" \
+  -e "s#__CDN_XHTTP_PATH__#${CDNXPATH}#g" \
   "$CFG"
 
 echo

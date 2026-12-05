@@ -7,7 +7,7 @@ GET /sub/<marzban_sub_token>
   key from Cloudflare DoH at pinned IP 1.1.1.1 (bypasses poisoned DNS) →
   returns a base64-encoded subscription with current links.
 
-Clients auto-update by polling this URL (recommended: every 12h, via proxy).
+Clients auto-update by polling this URL (recommended: every 15 min, via proxy).
 The ECH key in every response is live — links never go stale.
 """
 import base64, http.server, json, os, re, ssl, struct, sys, urllib.parse, urllib.request
@@ -113,12 +113,18 @@ def cdn_transport():
     return "ws"
 
 
-def build_links(uuid, name, ech):
-    ech_q = "&ech=" + urllib.parse.quote(ech, safe="") if ech else ""
+ECH_QUERY_NAME = "cloudflare-ech.com"
+ECH_DOH = ["https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"]
+
+
+def build_links(uuid, name):
+    """Links carry "ask a resolver" for ECH, never a fixed key (keys rotate within
+    hours and pasted configs died). One resolver per link."""
     path_q = urllib.parse.quote(cdn_path(), safe="")
     transport = cdn_transport()
     links = []
     for i, ip in enumerate(CLEAN_IPS, 1):
+        ech_q = "&ech=" + urllib.parse.quote(ECH_QUERY_NAME + "+" + ECH_DOH[(i - 1) % len(ECH_DOH)], safe="")
         label = urllib.parse.quote(f"{REMARK}-{i} ({name})")
         links.append(
             f"vless://{uuid}@{ip}:443?security=tls&type={transport}&path={path_q}"
@@ -128,15 +134,18 @@ def build_links(uuid, name, ech):
 
 
 def decode_token(token):
-    """Extract username from Marzban sub token (url-safe base64 of 'username,timestamp...')."""
-    try:
-        padded = token + "=" * (-len(token) % 4)
-        raw = base64.urlsafe_b64decode(padded).decode("utf-8", errors="replace")
-        username = raw.split(",")[0].strip()
-        if re.match(r"^[a-zA-Z0-9_\-]{1,64}$", username):
-            return username
-    except Exception:
-        pass
+    """Extract username from Marzban sub token (url-safe base64 of 'username,timestamp...').
+    Marzban sometimes produces tokens whose length is 1 mod 4 (invalid base64). Truncating
+    the last char drops only the random suffix bits; the username at the front is intact."""
+    for t in (token, token[:-1]):
+        try:
+            padded = t + "=" * (-len(t) % 4)
+            raw = base64.urlsafe_b64decode(padded).decode("utf-8", errors="replace")
+            username = raw.split(",")[0].strip()
+            if re.match(r"^[a-zA-Z0-9_\-]{1,64}$", username):
+                return username
+        except Exception:
+            pass
     return None
 
 
@@ -160,11 +169,11 @@ class SubHandler(http.server.BaseHTTPRequestHandler):
             tok = marzban_token()
             user = get_user(tok, username)
             uuid = user["proxies"]["vless"]["id"]
-            ech = fetch_ech()
-            links = build_links(uuid, username, ech)
+            links = build_links(uuid, username)
             body = base64.b64encode("\n".join(links).encode()).decode()
             self.send_response(200)
             self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("profile-update-interval", "1")  # hours; the smallest value the format allows
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body.encode())
