@@ -16,3 +16,6 @@ __pycache__/
 # Editor / OS
 *.swp
 .DS_Store
+
+# Per-machine Claude Code instructions (personal pointers etc.)
+CLAUDE.local.md
