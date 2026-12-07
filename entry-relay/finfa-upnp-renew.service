@@ -1,0 +1,9 @@
+[Unit]
+Description=FINFA relay: renew UPnP port mapping on the home router
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=RELAY_PORT=8443 LEASE=3600
+ExecStart=/usr/local/sbin/finfa-upnp-renew

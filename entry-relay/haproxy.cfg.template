@@ -1,0 +1,33 @@
+# FINFA entry relay: dumb TCP forwarder in front of the VLESS-Reality inbound.
+# No TLS termination, no Xray, no secrets here: the Reality handshake and
+# user auth still happen on the upstream server. Rendered by apply-relay.sh.
+#
+# Per-connection logging is deliberately OFF: client addresses are users'
+# home IPs and must not pile up in this box's syslog.
+
+global
+    log /dev/log local0 warning
+    maxconn 8192
+    user haproxy
+    group haproxy
+    daemon
+
+defaults
+    mode tcp
+    log global
+    option dontlognull
+    option clitcpka
+    option srvtcpka
+    timeout connect 5s
+    timeout client  1h
+    timeout server  1h
+
+frontend finfa_in
+    bind __LISTEN_ADDR__:__LISTEN_PORT__
+    no log
+    default_backend finfa_up
+
+backend finfa_up
+    # __SEND_PROXY__ is empty (phase 1) or "send-proxy-v2" (phase 2, only when
+    # the upstream port has acceptProxyProtocol=true, or every handshake breaks).
+    server upstream __UPSTREAM_HOST__:__UPSTREAM_PORT__ check inter 30s __SEND_PROXY__
