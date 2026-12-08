@@ -23,7 +23,7 @@ defaults
     timeout server  1h
 
 frontend finfa_in
-    bind __LISTEN_ADDR__:__LISTEN_PORT__
+__BINDS__
     no log
     default_backend finfa_up
 

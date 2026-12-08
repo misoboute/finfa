@@ -23,7 +23,7 @@ choked; a residential IP is not on those lists.
 # Let the router's SSDP replies in, or UPnP discovery fails:
 sudo ufw allow in on <lan-if> from <router-ip> proto udp comment 'Router UPnP/SSDP replies'
 
-sudo UPSTREAM_HOST=<server ip> LISTEN_PORT=8443 ./entry-relay/apply-relay.sh 600
+sudo UPSTREAM_HOST=<server ip> LISTEN_PORTS="8443 443" ./entry-relay/apply-relay.sh 600
 sudo install -m 0755 entry-relay/upnp-renew.sh /usr/local/sbin/finfa-upnp-renew
 sudo install -m 0644 entry-relay/finfa-upnp-renew.{service,timer} /etc/systemd/system/
 sudo systemctl daemon-reload && sudo systemctl enable --now finfa-upnp-renew.timer
@@ -32,9 +32,26 @@ sudo systemctl start finfa-upnp-renew.service
 ```
 Never commit the server IP or the home IP.
 
+## Getting 443 when the router refuses low ports
+Some Iranian networks drop traffic to foreign IPs on non-standard ports: an
+8443 config never even reached the relay (zero SYNs from Iran in a supervised
+capture), so offer 443 as well. If the router won't forward ports
+below 1024, use its DMZ pointed at the relay box. Before switching DMZ on:
+- ufw must be default-deny incoming; everything unforwarded lands on the box.
+- Restrict SSH to LAN/VPN (`ufw allow from <lan>/24 to any port 22 proto tcp`,
+  then `ufw delete allow OpenSSH`), and make it keys only: a drop-in
+  `/etc/ssh/sshd_config.d/00-hardening.conf` with `PasswordAuthentication no`,
+  `KbdInteractiveAuthentication no` (00- sorts before 50-cloud-init.conf, whose
+  `PasswordAuthentication yes` would otherwise win). Test a key login from a new
+  session before confirming.
+- Apply each change behind a timed auto-revert; the revert cannot switch the
+  router's DMZ off, so do that by hand if abandoning.
+- Inbound IPv6 is no help: home routers usually filter it, and most Iranian
+  connections have no IPv6 anyway.
+
 ## Client links
 Identical to the user's normal Reality link with address = home IP (or a DDNS
-name) and port = 8443. Generated on the server, not here.
+name) and port = 443 (DMZ) or 8443. Generated on the server, not here.
 
 ## Caveats
 - The server sees every relay user as the home IP; the concurrency watcher
@@ -47,7 +64,7 @@ name) and port = 8443. Generated on the server, not here.
 ## Undo
 ```
 sudo systemctl disable --now finfa-upnp-renew.timer haproxy
-sudo ufw delete allow 8443/tcp
+sudo ufw delete allow 8443/tcp; sudo ufw delete allow 443/tcp
 sudo ufw delete allow in on <lan-if> from <router-ip> proto udp
 sudo rm /etc/systemd/system/finfa-upnp-renew.{service,timer} /usr/local/sbin/finfa-upnp-renew
 sudo systemctl daemon-reload

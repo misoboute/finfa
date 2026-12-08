@@ -6,14 +6,15 @@
 # Usage:
 #   sudo UPSTREAM_HOST=<server ip> ./entry-relay/apply-relay.sh [revert_seconds]
 # Env (defaults):
-#   UPSTREAM_PORT=443  LISTEN_ADDR=0.0.0.0  LISTEN_PORT=443  SEND_PROXY=  (or send-proxy-v2)
+#   UPSTREAM_PORT=443  LISTEN_ADDR=0.0.0.0  LISTEN_PORTS="443"  (space-separated, e.g. "8443 443")
+#   SEND_PROXY=  (or send-proxy-v2)
 set -euo pipefail
 
 REVERT_SECONDS="${1:-600}"
 : "${UPSTREAM_HOST:?set UPSTREAM_HOST to the Reality server address}"
 UPSTREAM_PORT="${UPSTREAM_PORT:-443}"
 LISTEN_ADDR="${LISTEN_ADDR:-0.0.0.0}"
-LISTEN_PORT="${LISTEN_PORT:-443}"
+LISTEN_PORTS="${LISTEN_PORTS:-${LISTEN_PORT:-443}}"
 SEND_PROXY="${SEND_PROXY:-}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 CFG=/etc/haproxy/haproxy.cfg
@@ -29,7 +30,8 @@ timeout 5 bash -c "</dev/tcp/${UPSTREAM_HOST}/${UPSTREAM_PORT}" || { echo "Upstr
 
 echo "==> Rendering and validating config"
 TMP="$(mktemp)"
-sed -e "s|__LISTEN_ADDR__|${LISTEN_ADDR}|" -e "s|__LISTEN_PORT__|${LISTEN_PORT}|" \
+BINDS=""; for p in $LISTEN_PORTS; do BINDS+="    bind ${LISTEN_ADDR}:${p}\\n"; done
+sed -e "s|__BINDS__|${BINDS%\\n}|" \
     -e "s|__UPSTREAM_HOST__|${UPSTREAM_HOST}|" -e "s|__UPSTREAM_PORT__|${UPSTREAM_PORT}|" \
     -e "s|__SEND_PROXY__|${SEND_PROXY}|" "$HERE/haproxy.cfg.template" > "$TMP"
 haproxy -c -f "$TMP"
@@ -39,25 +41,25 @@ install -m 0644 "$TMP" "$CFG"; rm -f "$TMP"
 systemctl enable --now haproxy
 systemctl reload-or-restart haproxy
 
-echo "==> Opening ${LISTEN_PORT}/tcp in ufw (auto-revert in ${REVERT_SECONDS}s unless confirmed)"
+echo "==> Opening ${LISTEN_PORTS} (tcp) in ufw (auto-revert in ${REVERT_SECONDS}s unless confirmed)"
 rm -f "$CONFIRM"
-ufw allow "${LISTEN_PORT}/tcp" comment 'FINFA entry relay'
+for p in $LISTEN_PORTS; do ufw allow "${p}/tcp" comment 'FINFA entry relay'; done
 setsid bash -c "
   sleep ${REVERT_SECONDS}
   if [[ ! -f '$CONFIRM' ]]; then
-    ufw delete allow ${LISTEN_PORT}/tcp
+    for p in ${LISTEN_PORTS}; do ufw delete allow \$p/tcp; done
     systemctl disable --now haproxy
-    logger -t finfa-relay 'AUTO-REVERTED: closed ${LISTEN_PORT}/tcp and stopped haproxy (no confirmation)'
+    logger -t finfa-relay 'AUTO-REVERTED: closed ${LISTEN_PORTS} and stopped haproxy (no confirmation)'
   fi
 " >/dev/null 2>&1 < /dev/null &
 
 cat <<MSG
 
 ================================================================
- Relay UP: ${LISTEN_ADDR}:${LISTEN_PORT} -> upstream:${UPSTREAM_PORT} ${SEND_PROXY}
+ Relay UP: ${LISTEN_ADDR}:{${LISTEN_PORTS// /,}} -> upstream:${UPSTREAM_PORT} ${SEND_PROXY}
  Auto-revert in ${REVERT_SECONDS}s. Test a client through this box now, then:
      sudo touch ${CONFIRM}
  Undo by hand any time:
-     sudo ufw delete allow ${LISTEN_PORT}/tcp && sudo systemctl disable --now haproxy
+     sudo ufw delete allow <port>/tcp (each) && sudo systemctl disable --now haproxy
 ================================================================
 MSG
