@@ -1,0 +1,11 @@
+# Entry-relay overlay: publishes the PROXY-protocol Reality inbound (:8443).
+# Not used by default. scripts/enable-relay-inbound.sh turns it on by setting
+# COMPOSE_FILE=docker-compose.yml:docker-compose.relay.yml in .env, so every
+# later `docker compose` run picks it up.
+#
+# IPv4 only on purpose: Docker serves IPv6 publishes through a userland proxy
+# that would bypass the nft forward rule restricting :8443 to the relay's IP.
+services:
+  marzban:
+    ports:
+      - "0.0.0.0:8443:8443"   # VLESS-Reality-Tower — firewalled to RELAY_IP (firewall/nftables-finfa.nft)

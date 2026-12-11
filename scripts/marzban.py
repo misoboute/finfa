@@ -18,6 +18,8 @@ Subcommands:
   adduser NAME [--gb N --days N --save]    create a user + print its link(s)
   batch (NAME... | --file F) [--gb N --days N --save]   create many at once
   link NAME [--reality]         print a user's link(s)
+  relay-link NAME [--host H --port P --save]   Reality link via an entry relay
+                                (host defaults to RELAY_HOST/RELAY_IP in .env)
   sub-url NAME [--base-url U]   print the subscription URL for a user
   regen [--save --exclude a,b]  reprint links for ALL users (rollout / ECH refresh)
   list                          list usernames and status
@@ -155,7 +157,11 @@ def ws_host_present(tok):
 
 def ensure_user(tok, name, gb=0, days=0):
     """Create the user (idempotent) on the right inbounds; return its link(s)."""
-    inbounds = ["VLESS-Reality", "VLESS-WS"] if cdn_enabled() else ["VLESS-Reality"]
+    # VLESS-Reality-Tower is inert until an entry relay is enabled, so every user
+    # can be on it; the CDN pair only when the CDN front is on.
+    inbounds = ["VLESS-Reality", "VLESS-Reality-Tower"]
+    if cdn_enabled():
+        inbounds += ["VLESS-WS", "VLESS-XHTTP"]
     payload = {
         "username": name,
         "proxies": {"vless": {"flow": "xtls-rprx-vision"}},
@@ -177,8 +183,21 @@ def ensure_user(tok, name, gb=0, days=0):
     return user_links(tok, name)
 
 
-def save_links(name, links):
-    p = os.path.join(ROOT, "secrets", f"{name}-vless.txt")
+def relay_links(tok, name, host, port):
+    """The user's Reality link re-pointed at an entry relay (entry-relay/): same
+    keys, SNI and flow; only the address and port change. The relay forwards to
+    VLESS-Reality-Tower, which shares the users and keys of VLESS-Reality.
+    Marzban also emits a Reality line for VLESS-Reality-Tower itself; the first
+    Reality line is VLESS-Reality's, so only that one is used."""
+    l = next((l for l in sub_lines(tok, name) if "security=reality" in l), None)
+    if not l:
+        return []
+    l = re.sub(r"@[^?]+\?", f"@{host}:{port}?", l, count=1)
+    return [l.split("#")[0] + "#" + urllib.parse.quote(f"{REMARK}-relay ({name})")]
+
+
+def save_links(name, links, suffix="vless"):
+    p = os.path.join(ROOT, "secrets", f"{name}-{suffix}.txt")
     open(p, "w").write("\n".join(links) + "\n"); os.chmod(p, 0o600)
     return p
 
@@ -277,6 +296,19 @@ def cmd_link(a):
         print(l)
 
 
+def cmd_relay_link(a):
+    host = a.host or ENV.get("RELAY_HOST") or ENV.get("RELAY_IP", "")
+    if not host:
+        sys.exit("no relay address: pass --host or set RELAY_HOST / RELAY_IP in .env")
+    links = relay_links(token(), a.name, host, a.port)
+    if not links:
+        sys.exit(f"{a.name} has no Reality link")
+    for l in links:
+        print(l)
+    if a.save:
+        print("saved", save_links(a.name, links, "relay"))
+
+
 def cmd_sub_url(a):
     tok = token()
     info = req("GET", f"/api/user/{a.name}", token=tok)
@@ -319,6 +351,7 @@ def main():
     sp = sub.add_parser("adduser"); sp.add_argument("name"); sp.add_argument("--gb", type=float, default=0); sp.add_argument("--days", type=int, default=0); sp.add_argument("--save", action="store_true"); sp.set_defaults(fn=cmd_adduser)
     sp = sub.add_parser("batch"); sp.add_argument("names", nargs="*"); sp.add_argument("--file"); sp.add_argument("--gb", type=float, default=0); sp.add_argument("--days", type=int, default=0); sp.add_argument("--save", action="store_true"); sp.set_defaults(fn=cmd_batch)
     sp = sub.add_parser("link"); sp.add_argument("name"); sp.add_argument("--reality", action="store_true"); sp.set_defaults(fn=cmd_link)
+    sp = sub.add_parser("relay-link"); sp.add_argument("name"); sp.add_argument("--host"); sp.add_argument("--port", type=int, default=443); sp.add_argument("--save", action="store_true"); sp.set_defaults(fn=cmd_relay_link)
     sp = sub.add_parser("sub-url"); sp.add_argument("name"); sp.add_argument("--base-url", default=""); sp.set_defaults(fn=cmd_sub_url)
     sp = sub.add_parser("regen"); sp.add_argument("--save", action="store_true"); sp.add_argument("--exclude", default="testuser"); sp.set_defaults(fn=cmd_regen)
     sub.add_parser("list").set_defaults(fn=cmd_list)

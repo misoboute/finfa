@@ -55,14 +55,15 @@ below 1024, use its DMZ pointed at the relay box. Before switching DMZ on:
 
 ## Client links
 Identical to the user's normal Reality link with address = home IP (or a DDNS
-name) and port = 443. Generated on the server, not here.
+name) and port = 443. Generated on the server, not here:
+`python3 scripts/marzban.py relay-link NAME --save`.
 
 ## Caveats
 - Without PROXY protocol the server sees every relay user as the home IP and
   the concurrency watcher (per-/24) goes blind for them. Phase 2 (in use) fixes
   that: the server runs a second Reality inbound on 8443 with
   `acceptProxyProtocol`, identical otherwise, firewalled to the relay's IP on
-  the Docker forward path; the relay then uses
+  the Docker forward path (server side: `scripts/enable-relay-inbound.sh`); the relay then uses
   `UPSTREAM_PORT=8443 SEND_PROXY="send-proxy-v2 check-send-proxy"`.
   The PROXY port rejects anything without the header, so switch the port and
   add send-proxy-v2 in the same reload, and never send PROXY to plain :443.

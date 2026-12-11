@@ -19,8 +19,19 @@ CONFIRM="/run/finfa-fw-confirmed"
 if [[ $EUID -ne 0 ]]; then echo "Run with sudo." >&2; exit 1; fi
 command -v nft >/dev/null || { echo "Installing nftables..."; apt-get update -qq && apt-get install -y nftables; }
 
-echo "==> Rendering ruleset with SSH port $SSH_PORT"
-sed "s/__SSH_PORT__/${SSH_PORT}/g" "$TEMPLATE" > "$RENDERED"
+# Entry-relay address allowed into the PROXY-protocol inbound (:8443); read
+# from .env when not passed. Empty = no relay, so :8443 is dropped for everyone.
+RELAY_IP="${RELAY_IP:-$(sed -n 's/^RELAY_IP=//p' "$HERE/../.env" 2>/dev/null | tail -1)}"
+if [[ -n "$RELAY_IP" && ! "$RELAY_IP" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
+  echo "RELAY_IP must be an IPv4 address, got '$RELAY_IP'." >&2; exit 1
+fi
+
+echo "==> Rendering ruleset with SSH port $SSH_PORT, relay ${RELAY_IP:-none}"
+if [[ -n "$RELAY_IP" ]]; then
+  sed -e "s/__SSH_PORT__/${SSH_PORT}/g" -e "s/__RELAY_ADDR__/${RELAY_IP}/g" "$TEMPLATE" > "$RENDERED"
+else
+  sed -e "s/__SSH_PORT__/${SSH_PORT}/g" -e "s/ ip saddr != __RELAY_ADDR__//g" "$TEMPLATE" > "$RENDERED"
+fi
 
 echo "==> Backing up current ruleset to $BACKUP"
 nft list ruleset > "$BACKUP"

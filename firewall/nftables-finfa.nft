@@ -39,4 +39,18 @@ table inet finfa {
 
         # everything else inbound: dropped by the chain policy
     }
+
+    # Docker-published ports bypass the input chain (DNAT -> FORWARD), so the
+    # relay inbound is guarded here. :8443 is the PROXY-protocol Reality inbound
+    # (VLESS-Reality-Tower) used by an entry relay (entry-relay/): it must only
+    # ever hear from the relay, since anyone else could spoof client IPs in the
+    # PROXY header. apply-firewall.sh renders __RELAY_ADDR__ from RELAY_IP in
+    # .env; with no relay configured the rule drops :8443 from everyone.
+    # Priority filter - 1 runs before Docker's forward rules; a drop is final.
+    chain forward {
+        type filter hook forward priority filter - 1; policy accept;
+
+        tcp dport 8443 ip saddr != __RELAY_ADDR__ drop
+        meta nfproto ipv6 tcp dport 8443 drop
+    }
 }

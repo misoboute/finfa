@@ -35,6 +35,34 @@
       }
     },
     {
+      "_comment": "Entry-relay twin of VLESS-Reality (same keys/users) that accepts the PROXY protocol, so relayed clients keep their real IPs in logs and the concurrency watcher. INERT until scripts/enable-relay-inbound.sh publishes :8443 and firewalls it to the relay's IP.",
+      "tag": "VLESS-Reality-Tower",
+      "listen": "0.0.0.0",
+      "port": 8443,
+      "protocol": "vless",
+      "settings": {
+        "clients": [],
+        "decryption": "none"
+      },
+      "streamSettings": {
+        "network": "tcp",
+        "security": "reality",
+        "realitySettings": {
+          "show": false,
+          "dest": "__REALITY_SNI__:443",
+          "xver": 0,
+          "serverNames": ["__REALITY_SNI__"],
+          "privateKey": "__REALITY_PRIVATE_KEY__",
+          "shortIds": ["__REALITY_SHORT_ID__"]
+        },
+        "sockopt": { "acceptProxyProtocol": true }
+      },
+      "sniffing": {
+        "enabled": true,
+        "destOverride": ["http", "tls", "quic"]
+      }
+    },
+    {
       "_comment": "Optional Cloudflare-CDN path. INERT until you run scripts/enable-cdn.sh: no users/host point at it by default. Bound inside the container only (cloudflared reaches it as marzban:8080) — never published to the host or internet.",
       "tag": "VLESS-WS",
       "listen": "0.0.0.0",

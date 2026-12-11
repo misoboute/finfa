@@ -92,6 +92,23 @@ Reality. Xray also routes Iranian domains/IPs to `block`, so services inside Ira
 never see the server IP (users should route Iran direct in their client). Full walkthrough:
 `docs/cdn-cloudflare.md`.
 
+
+## Phase 11 — Entry relay (optional; when the server IP and the CDN are both choked)
+A box on a residential connection (home PC, Raspberry Pi) forwards Reality to
+this server, so users dial an IP the censor hasn't listed. Relay side:
+`entry-relay/README.md`. Server side, BEFORE switching the relay to the PROXY
+port: `./scripts/enable-relay-inbound.sh` asks for the relay's public IP,
+firewalls :8443 to it (auto-revert), publishes the `VLESS-Reality-Tower` inbound
+(PROXY protocol, so logs and the concurrency watcher see real client IPs) and
+prints the relay command. Re-run it if the relay's IP changes; `--off` undoes it.
+Links: `marzban.py relay-link NAME --save` (Reality link re-pointed at
+`RELAY_HOST`, port 443). Field note: Iran dropped a residential relay on 8443 but
+passed it on 443, so give clients port 443.
+Per-user usage (to see how much of the relay's upload each user takes):
+`scripts/usage-log.py` appends yesterday's MB / connections / relay connections
+per user to `logs/usage-daily.csv`; run it daily from root's cron (example line
+in the script's docstring).
+
 ---
 
 ## Diagnostics

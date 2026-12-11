@@ -8,6 +8,8 @@ xray/bin/xray
 
 # Generated / runtime
 *.log
+# usage-daily.csv names users
+logs/
 firewall/backup-*.nft
 firewall/nftables-finfa.rendered.nft
 __pycache__/
