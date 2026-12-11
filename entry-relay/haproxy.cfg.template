@@ -28,6 +28,6 @@ __BINDS__
     default_backend finfa_up
 
 backend finfa_up
-    # __SEND_PROXY__ is empty (phase 1) or "send-proxy-v2" (phase 2, only when
+    # SEND_PROXY is empty (phase 1) or "send-proxy-v2" (phase 2, only when
     # the upstream port has acceptProxyProtocol=true, or every handshake breaks).
     server upstream __UPSTREAM_HOST__:__UPSTREAM_PORT__ check inter 30s __SEND_PROXY__

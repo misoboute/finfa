@@ -7,7 +7,7 @@
 #   sudo UPSTREAM_HOST=<server ip> ./entry-relay/apply-relay.sh [revert_seconds]
 # Env (defaults):
 #   UPSTREAM_PORT=443  LISTEN_ADDR=0.0.0.0  LISTEN_PORTS="443"  (space-separated, e.g. "8443 443")
-#   SEND_PROXY=  (or send-proxy-v2)
+#   SEND_PROXY=  (or "send-proxy-v2 check-send-proxy" for a PROXY-protocol upstream)
 set -euo pipefail
 
 REVERT_SECONDS="${1:-600}"

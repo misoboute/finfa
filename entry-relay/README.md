@@ -16,6 +16,8 @@ choked; a residential IP is not on those lists.
   behind a timed auto-revert.
 - `upnp-renew.sh` + `finfa-upnp-renew.{service,timer}`: keeps a short-lease UPnP
   mapping on the home router; if the relay dies the router port closes itself.
+  Only for a high port forwarded by UPnP; not needed when the router's DMZ
+  points at the relay (the current setup), so it is installed but disabled.
 
 ## Deploy (with the owner watching)
 ```
@@ -23,7 +25,8 @@ choked; a residential IP is not on those lists.
 # Let the router's SSDP replies in, or UPnP discovery fails:
 sudo ufw allow in on <lan-if> from <router-ip> proto udp comment 'Router UPnP/SSDP replies'
 
-sudo UPSTREAM_HOST=<server ip> LISTEN_PORTS="8443 443" ./entry-relay/apply-relay.sh 600
+sudo UPSTREAM_HOST=<server ip> UPSTREAM_PORT=8443 SEND_PROXY="send-proxy-v2 check-send-proxy" \
+     LISTEN_PORTS=443 ./entry-relay/apply-relay.sh 600   # Phase 2 server side must be live first
 sudo install -m 0755 entry-relay/upnp-renew.sh /usr/local/sbin/finfa-upnp-renew
 sudo install -m 0644 entry-relay/finfa-upnp-renew.{service,timer} /etc/systemd/system/
 sudo systemctl daemon-reload && sudo systemctl enable --now finfa-upnp-renew.timer
@@ -35,7 +38,8 @@ Never commit the server IP or the home IP.
 ## Getting 443 when the router refuses low ports
 Some Iranian networks drop traffic to foreign IPs on non-standard ports: an
 8443 config never even reached the relay (zero SYNs from Iran in a supervised
-capture), so offer 443 as well. If the router won't forward ports
+capture), while the same users connected fine on 443 (Hamrah-e Aval, Irancell).
+Use 443. If the router won't forward ports
 below 1024, use its DMZ pointed at the relay box. Before switching DMZ on:
 - ufw must be default-deny incoming; everything unforwarded lands on the box.
 - Restrict SSH to LAN/VPN (`ufw allow from <lan>/24 to any port 22 proto tcp`,
@@ -51,13 +55,17 @@ below 1024, use its DMZ pointed at the relay box. Before switching DMZ on:
 
 ## Client links
 Identical to the user's normal Reality link with address = home IP (or a DDNS
-name) and port = 443 (DMZ) or 8443. Generated on the server, not here.
+name) and port = 443. Generated on the server, not here.
 
 ## Caveats
-- The server sees every relay user as the home IP; the concurrency watcher
-  (per-/24) goes blind to sharing for relay users. Phase 2 fixes that: a second
-  Reality inbound with `acceptProxyProtocol`, firewalled to the relay IP, and
-  `SEND_PROXY=send-proxy-v2` here (only for that backend, never for :443).
+- Without PROXY protocol the server sees every relay user as the home IP and
+  the concurrency watcher (per-/24) goes blind for them. Phase 2 (in use) fixes
+  that: the server runs a second Reality inbound on 8443 with
+  `acceptProxyProtocol`, identical otherwise, firewalled to the relay's IP on
+  the Docker forward path; the relay then uses
+  `UPSTREAM_PORT=8443 SEND_PROXY="send-proxy-v2 check-send-proxy"`.
+  The PROXY port rejects anything without the header, so switch the port and
+  add send-proxy-v2 in the same reload, and never send PROXY to plain :443.
 - Dynamic home IP: links break when the ISP changes it, until DDNS/subscription
   updates are in place.
 
